@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RC4 Stream Cipher — Code Walkthrough</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head><body>
+<header class="topbar">
+  <div class="brand"><a href="../index.html" style="color:var(--accent)">🔐 Algorithm Code Docs</a></div>
+  <nav>
+    <a href="../index.html">الرئيسية</a>
+    <a href="#top">أعلى الصفحة</a>
+  </nav>
+</header>
+<div id="top" class="page-header container">
+  <h1>RC4 Stream Cipher</h1>
+  <div class="file">Source: rc4.py</div>
+</div>
+<main class="container">
+<div class="section"><h2>الـ Functions الموجودة في الملف</h2><div class="func-list"><a href="#clean_key / text_to_bytes / bytes_to_hex / hex_to_bytes">clean_key / text_to_bytes / bytes_to_hex / hex_to_bytes</a><a href="#initialize_state / build_temp_vector">initialize_state / build_temp_vector</a><a href="#ksa">ksa</a><a href="#prga">prga</a><a href="#xor_with_keystream">xor_with_keystream</a><a href="#validate_inputs">validate_inputs</a><a href="#encrypt / decrypt">encrypt / decrypt</a><a href="#visualize">visualize</a></div></div>
+
+<div class="section"><h2>الفكرة العامة</h2>
+<div class="box note"><span class="label">RC4 Stream Cipher</span>
+الـ RC4 ده <b>stream cipher</b>. يعني مش بيقطّع الـ message لـ blocks، بيشغّل byte-by-byte. الفكرة:
+<ol>
+  <li><b>KSA</b> (Key Scheduling Algorithm): يخلط array S=[0..255] بناءً على الـ key.</li>
+  <li><b>PRGA</b> (Pseudo-Random Generation Algorithm): ينتج keystream byte-by-byte.</li>
+  <li>الـ encryption/decryption = <code>data XOR keystream</code> (نفس العملية للاتنين).</li>
+</ol>
+</div>
+<div class="box warn"><span class="label">تحذير أمني</span>
+الـ RC4 فيه biases في الـ keystream، مش آمن لـ modern crypto. اتشال من TLS.
+</div></div>
+
+<div class="func-card" id="clean_key / text_to_bytes / bytes_to_hex / hex_to_bytes">
+  <div class="func-name">helpers</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def clean_key(key: str) -&gt; str:
+    return key.strip()
+
+def text_to_bytes(text: str) -&gt; list:
+    return list(text.encode(&quot;utf-8&quot;))
+
+def bytes_to_hex(data: list) -&gt; str:
+    return &quot;&quot;.join(f&quot;{b:02x}&quot; for b in data)
+
+def hex_to_bytes(hex_text: str) -&gt; list:
+    cleaned = hex_text.replace(&quot; &quot;, &quot;&quot;).strip()
+    return [int(cleaned[i:i + 2], 16) for i in range(0, len(cleaned), 2)]</code></pre><div class="box note"><span class="label">شرح البلوك</span><code>text.encode('utf-8')</code> بيدعم non-ASCII. <code>list(...)</code> بيحوّل bytes object لـ list of ints.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>conversion helpers.</div>
+  <h3>المتغيرات المهمة</h3>
+  cleaned
+  <h3>الـ Loops والـ Conditions</h3>
+  loops list-comp.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>list/string</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>text_to_bytes('Hi')</code> → [72, 105]</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه UTF-8؟ يدعم لغات تانية برضو، عكس ord() اللي بيشتغل على char واحد.</div>
+</div>
+
+<div class="func-card" id="initialize_state / build_temp_vector">
+  <div class="func-name">init helpers</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def initialize_state() -&gt; list:
+    return list(range(256))
+
+def build_temp_vector(key_bytes: list) -&gt; list:
+    key_len = len(key_bytes)
+    return [key_bytes[i % key_len] for i in range(256)]</code></pre><div class="box note"><span class="label">شرح البلوك</span><code>S = [0,1,2,...,255]</code> اللي الـ KSA هيخلطه.<br>T = key متكرر لحد 256 byte (لو الـ key أقصر من 256، بيتكرر cyclically).</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>بنبدأ بـ S array منظم، و T array فيه الـ key متكرر.</div>
+  <h3>المتغيرات المهمة</h3>
+  S, T arrays.
+  <h3>الـ Loops والـ Conditions</h3>
+  loop بـ modulo للتكرار.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>list 256 element.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>key=[1,2,3] → T = [1,2,3,1,2,3,1,...]</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه T 256 byte بالظبط؟ عشان الـ KSA loop بيلف 256 مرة، كل iteration بيستخدم T[i].</div>
+</div>
+
+<div class="func-card" id="ksa">
+  <div class="func-name">ksa(key_bytes, track_steps=False) → (S, T, steps)</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def ksa(key_bytes: list, track_steps: bool = False) -&gt; tuple:
+    S = initialize_state()
+    T = build_temp_vector(key_bytes)
+    j = 0
+    steps = []
+    for i in range(256):
+        j_before = j
+        j = (j + S[i] + T[i]) % 256
+        S[i], S[j] = S[j], S[i]
+        if track_steps and i &lt; 10:
+            steps.append({
+                &quot;i&quot;: i, &quot;j_before&quot;: j_before, &quot;s_i_before&quot;: S[j],
+                &quot;t_i&quot;: T[i], &quot;j_after&quot;: j,
+                &quot;swap_indices&quot;: [i, j],
+                &quot;s_preview_after&quot;: S[:16],
+            })
+    return S, T, steps</code></pre><div class="box note"><span class="label">شرح البلوك</span>256 iteration. كل واحدة:<br>1. احسب j جديدة بناءً على j القديمة + S[i] + T[i]، كله mod 256.<br>2. swap بين S[i] و S[j].<br>الـ track_steps بيخزن أول 10 iterations بس (للعرض).</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span><b>الـ Key Scheduling Algorithm</b>: بيخلط S array بناءً على الـ key. نتيجته state عشوائي مبدئي.</div>
+  <h3>المتغيرات المهمة</h3>
+  <ul><li><code>j</code>: مؤشر بيتعدّل كل iteration.</li><li><code>S</code>: الـ state array (256 byte).</li><li><code>T</code>: temp vector.</li></ul>
+  <h3>الـ Loops والـ Conditions</h3>
+  loop 256 مرة. condition <code>track_steps and i &lt; 10</code> بيقفل التخزين بعد أول 10.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>tuple (S after KSA, T, list of step dicts).</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>بعد KSA، S بيبقى permutation عشوائية لـ [0..255].</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه track_steps بـ 10 بس؟ عشان الـ UI ما يفيضش — 256 step كتير، أول 10 كافيين للفهم.</div>
+</div>
+
+<div class="func-card" id="prga">
+  <div class="func-name">prga(state, length, track_steps=False) → (keystream, steps)</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def prga(state: list, length: int, track_steps: bool = False) -&gt; tuple:
+    S = list(state)  # work on a copy
+    i = 0; j = 0
+    keystream = []; steps = []
+    for round_num in range(length):
+        i = (i + 1) % 256
+        j = (j + S[i]) % 256
+        S[i], S[j] = S[j], S[i]
+        t = (S[i] + S[j]) % 256
+        k_byte = S[t]
+        keystream.append(k_byte)
+        if track_steps:
+            steps.append({
+                &quot;round&quot;: round_num + 1, &quot;i&quot;: i, &quot;j&quot;: j,
+                &quot;swap_indices&quot;: [i, j], &quot;t&quot;: t,
+                &quot;keystream_byte&quot;: k_byte,
+                &quot;keystream_binary&quot;: format(k_byte, &quot;08b&quot;),
+            })
+    return keystream, steps</code></pre><div class="box note"><span class="label">شرح البلوك</span><b>PRGA</b>: لكل byte هنخرجه:<br>1. i = (i+1)%256<br>2. j = (j+S[i])%256<br>3. swap S[i],S[j]<br>4. t = (S[i]+S[j])%256<br>5. keystream byte = S[t]<br>الـ <code>list(state)</code> بيعمل copy عشان ما يعدلش على الـ S الأصلي.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span><b>الـ Pseudo-Random Generation Algorithm</b>: بينتج keystream bytes واحد ورا التاني.</div>
+  <h3>المتغيرات المهمة</h3>
+  i, j: pointers. t: index ثالث. k_byte: الـ keystream byte الناتج.
+  <h3>الـ Loops والـ Conditions</h3>
+  loop length مرة. مفيش if مهم غير track_steps.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>(keystream list, steps list).</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>keystream دي اللي هتتعمل XOR مع الـ plaintext.</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه عملنا copy للـ S؟ لو شغلنا PRGA كذا مرة على نفس الـ S، النتيجة هتتغير. الـ copy بيخلي function pure.</div>
+</div>
+
+<div class="func-card" id="xor_with_keystream">
+  <div class="func-name">xor_with_keystream(data_bytes, keystream)</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def xor_with_keystream(data_bytes: list, keystream: list) -&gt; list:
+    return [d ^ k for d, k in zip(data_bytes, keystream)]</code></pre><div class="box note"><span class="label">شرح البلوك</span>list comprehension بسيطة بتعمل XOR pairwise.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>آخر خطوة: XOR data مع keystream.</div>
+  <h3>المتغيرات المهمة</h3>
+  -
+  <h3>الـ Loops والـ Conditions</h3>
+  list-comp.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>list of XORed bytes.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>data=[72,105], ks=[10,20] → [72^10, 105^20]</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه نفس العملية للـ encrypt والـ decrypt؟ XOR self-inverse.</div>
+</div>
+
+<div class="func-card" id="validate_inputs">
+  <div class="func-name">validate_inputs(message, key, mode, input_format)</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>if not message or not message.strip():
+    label = &quot;Plaintext&quot; if mode == &quot;encrypt&quot; else &quot;Ciphertext&quot;
+    errors.append(f&quot;{label} is required.&quot;)
+if not key or not key.strip():
+    errors.append(&quot;Key is required for RC4.&quot;)
+elif len(key) &gt; 256:
+    errors.append(&quot;Key must be 1–256 characters.&quot;)
+if mode == &quot;decrypt&quot;:
+    cleaned_hex = message.replace(&quot; &quot;, &quot;&quot;).strip()
+    if not all(c in &quot;0123456789abcdefABCDEF&quot; for c in cleaned_hex):
+        errors.append(&quot;Ciphertext must be valid hexadecimal for decryption.&quot;)
+    elif len(cleaned_hex) % 2 != 0:
+        errors.append(&quot;Ciphertext hex must have an even number of characters.&quot;)</code></pre><div class="box note"><span class="label">شرح البلوك</span>شيك على وجود message و key، حد أقصى للـ key 256 char. في decrypt، الـ ciphertext لازم hex valid وزوجي.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>validation شاملة.</div>
+  <h3>المتغيرات المهمة</h3>
+  errors, cleaned_hex
+  <h3>الـ Loops والـ Conditions</h3>
+  conditions كتيرة.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>dict.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>key أطول من 256 → خطأ.</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه أقصى 256؟ لأن T vector هو 256 byte، أي حاجة أزيد بتتكرر بدون فايدة.</div>
+</div>
+
+<div class="func-card" id="encrypt / decrypt">
+  <div class="func-name">encrypt(plaintext, key) → hex, decrypt(hex, key) → text</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def encrypt(plaintext: str, key: str) -&gt; str:
+    key_bytes = text_to_bytes(clean_key(key))
+    pt_bytes = text_to_bytes(plaintext)
+    S, _, _ = ksa(key_bytes)
+    keystream, _ = prga(S, len(pt_bytes))
+    cipher_bytes = xor_with_keystream(pt_bytes, keystream)
+    return bytes_to_hex(cipher_bytes)
+
+def decrypt(ciphertext_hex: str, key: str) -&gt; str:
+    key_bytes = text_to_bytes(clean_key(key))
+    cipher_bytes = hex_to_bytes(ciphertext_hex)
+    S, _, _ = ksa(key_bytes)
+    keystream, _ = prga(S, len(cipher_bytes))
+    pt_bytes = xor_with_keystream(cipher_bytes, keystream)
+    return &quot;&quot;.join(chr(b) for b in pt_bytes)</code></pre><div class="box note"><span class="label">شرح البلوك</span>نفس الـ pipeline: KSA → PRGA → XOR. الفرق بس في الـ input/output format.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>wrappers بسيطة بتوصل كل الـ pieces.</div>
+  <h3>المتغيرات المهمة</h3>
+  S, keystream, cipher_bytes/pt_bytes
+  <h3>الـ Loops والـ Conditions</h3>
+  sequential calls.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>hex/text.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>encrypt('Hi','secret') → hex string.</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه decrypt ما بيستخدمش chr مباشرة؟ ممكن تطلع bytes غير printable لو الـ key غلط.</div>
+</div>
+
+<div class="func-card" id="visualize">
+  <div class="func-name">visualize(text, key, mode='encrypt')</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>key_clean = clean_key(key)
+key_bytes = text_to_bytes(key_clean)
+if mode == &quot;encrypt&quot;:
+    data_bytes = text_to_bytes(text)
+else:
+    data_bytes = hex_to_bytes(text)
+S, T, ksa_steps = ksa(key_bytes, track_steps=True)
+keystream, prga_steps = prga(S, len(data_bytes), track_steps=True)
+result_bytes = xor_with_keystream(data_bytes, keystream)</code></pre><div class="box note"><span class="label">شرح البلوك</span>تجهيز: حضّر key, data، شغّل KSA و PRGA مع tracking، اعمل XOR.</div><pre><code>xor_steps = []
+for idx in range(len(data_bytes)):
+    xor_steps.append({
+        &quot;round&quot;: idx + 1,
+        &quot;input_byte&quot;: data_bytes[idx],
+        &quot;input_binary&quot;: format(data_bytes[idx], &quot;08b&quot;),
+        &quot;input_char&quot;: chr(data_bytes[idx]) if 32 &lt;= data_bytes[idx] &lt; 127 else &quot;·&quot;,
+        &quot;keystream_byte&quot;: keystream[idx],
+        &quot;keystream_binary&quot;: format(keystream[idx], &quot;08b&quot;),
+        &quot;xor_result&quot;: result_bytes[idx],
+        &quot;xor_result_binary&quot;: format(result_bytes[idx], &quot;08b&quot;),
+        &quot;result_hex&quot;: f&quot;{result_bytes[idx]:02x}&quot;,
+    })</code></pre><div class="box note"><span class="label">شرح البلوك</span>بص يا معلم، الجزء ده بيجهز xor_steps للـ visualization. بدل ما نطلع النتيجة وخلاص، بنسجل لكل byte:<br>- قيمته decimal و binary<br>- الـ char المقابل (أو · لو غير printable)<br>- keystream byte ال XOR معاه<br>- النتيجة decimal/binary/hex</div><pre><code>for idx in range(len(xor_steps)):
+    if idx &lt; len(prga_steps):
+        xor_steps[idx][&quot;i&quot;] = prga_steps[idx][&quot;i&quot;]
+        xor_steps[idx][&quot;j&quot;] = prga_steps[idx][&quot;j&quot;]
+        xor_steps[idx][&quot;swap_indices&quot;] = prga_steps[idx][&quot;swap_indices&quot;]
+        xor_steps[idx][&quot;t&quot;] = prga_steps[idx][&quot;t&quot;]</code></pre><div class="box note"><span class="label">شرح البلوك</span>بيدمج معلومات الـ PRGA (i, j, swap, t) مع xor_steps عشان كل row في الـ UI يكون فيه كل التفاصيل في مكان واحد.</div><pre><code>generic_steps = []
+generic_steps.append({
+    &quot;id&quot;: 1, &quot;title&quot;: &quot;Key Preparation&quot;, ...
+})
+generic_steps.append({
+    &quot;id&quot;: 2, &quot;title&quot;: &quot;Key Scheduling Algorithm (KSA)&quot;, ...
+})
+for idx, xs in enumerate(xor_steps[:8]):
+    generic_steps.append({
+        &quot;id&quot;: idx + 3,
+        &quot;title&quot;: f&quot;PRGA + XOR Byte {idx + 1}&quot;, ...
+    })
+if len(data_bytes) &gt; 8:
+    generic_steps.append({&quot;title&quot;: f&quot;Remaining Bytes (9–{len(data_bytes)})&quot;, ...})</code></pre><div class="box note"><span class="label">شرح البلوك</span><b>generic_steps</b> دي backward-compat لـ generic visualizer. بنحط أول 8 bytes تفصيل وبعدها summary لـ الباقي عشان الـ UI ما يفيضش.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>بيولد visualization data كاملة: KSA, PRGA, XOR، مع generic steps للـ generic UI.</div>
+  <h3>المتغيرات المهمة</h3>
+  ksa_steps, prga_steps, xor_steps, generic_steps, S, T, keystream, result_bytes
+  <h3>الـ Loops والـ Conditions</h3>
+  loops كتيرة + conditions على الـ mode وحجم البيانات.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>dict ضخم فيه ksa, prga, xor_steps, steps, output.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>في الـ UI: section للـ KSA، section للـ PRGA، table للـ XOR per byte.</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه فصلنا generic_steps عن xor_steps؟ generic للـ generic component، xor_steps للـ specialized RC4 component (تفاصيل أعمق).</div>
+</div>
+
+</main>
+<div class="page-nav container">
+  <a href="playfair.html">← Playfair</a>
+  <a href="../index.html">🏠 الرجوع للرئيسية</a>
+  <a href="des.html">DES →</a>
+</div>
+<button id="topBtn" title="Back to top">↑</button>
+<script src="../assets/docs.js"></script>
+</body></html>

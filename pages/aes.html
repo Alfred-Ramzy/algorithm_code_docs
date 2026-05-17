@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AES — Code Walkthrough</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head><body>
+<header class="topbar">
+  <div class="brand"><a href="../index.html" style="color:var(--accent)">🔐 Algorithm Code Docs</a></div>
+  <nav>
+    <a href="../index.html">الرئيسية</a>
+    <a href="#top">أعلى الصفحة</a>
+  </nav>
+</header>
+<div id="top" class="page-header container">
+  <h1>AES</h1>
+  <div class="file">Source: aes.py</div>
+</div>
+<main class="container">
+<div class="section"><h2>الـ Functions الموجودة في الملف</h2><div class="func-list"><a href="#conversion helpers">conversion helpers</a><a href="#bytes_to_state / state_to_bytes">bytes_to_state / state_to_bytes</a><a href="#sub_bytes / inv_sub_bytes / shift_rows / inv_shift_rows">sub_bytes / inv_sub_bytes / shift_rows / inv_shift_rows</a><a href="#galois_multiply / mix_single_column / mix_columns">galois_multiply / mix_single_column / mix_columns</a><a href="#rot_word / sub_word / key_expansion">rot_word / sub_word / key_expansion</a><a href="#encrypt_block / decrypt_block">encrypt_block / decrypt_block</a><a href="#encrypt / decrypt / validate / visualize">encrypt / decrypt / validate / visualize</a></div></div>
+
+<div class="section"><h2>الفكرة العامة</h2>
+<div class="box note"><span class="label">AES (Advanced Encryption Standard)</span>
+الـ AES <b>block cipher</b>: block 128-bit دايماً. الـ key 128/192/256 bit.
+الـ rounds: 10/12/14 على التوالي. الـ state matrix 4×4 bytes <b>column-major</b>.<br>
+كل round: SubBytes → ShiftRows → MixColumns → AddRoundKey.<br>
+آخر round بدون MixColumns.<br>
+Pre-round 0: AddRoundKey بس (XOR with master key).
+</div></div>
+
+<div class="section"><h2>Constants</h2>
+<div class="box note"><span class="label">SBOX / INV_SBOX</span>
+S-Box 16×16 (256 entry). كل byte بياخد byte. ده النون-linearity في AES. INV_SBOX بيتبنى تلقائياً من SBOX.</div>
+<div class="box note"><span class="label">RCON</span>
+<code>[0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36]</code>. constants للـ key expansion.</div>
+<div class="box note"><span class="label">MIX_COLUMNS_MATRIX</span>
+<code>[[2,3,1,1],[1,2,3,1],[1,1,2,3],[3,1,1,2]]</code>. بنضرب كل column في الـ state في الـ matrix دي بـ GF(2⁸).</div>
+<div class="box note"><span class="label">AES_CONFIGS</span>
+{ "128": Nk=4, Nr=10, "192": Nk=6, Nr=12, "256": Nk=8, Nr=14 } حسب variant.</div>
+</div>
+
+<div class="func-card" id="conversion helpers">
+  <div class="func-name">text_to_bytes, hex_to_bytes, binary_to_bytes, bytes_to_hex, bytes_to_binary, bytes_to_text_safe</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def text_to_bytes(s): return [ord(c) for c in s]
+def hex_to_bytes(h): return [int(h[i:i+2], 16) for i in range(0, len(h), 2)]
+def binary_to_bytes(b): return [int(b[i:i+8], 2) for i in range(0, len(b), 8)]
+def bytes_to_hex(bl): return &#x27;&#x27;.join(f&#x27;{b:02x}&#x27; for b in bl)
+def bytes_to_binary(bl): return &#x27;&#x27;.join(f&#x27;{b:08b}&#x27; for b in bl)
+def bytes_to_text_safe(bl): return &#x27;&#x27;.join(chr(b) if 32 &lt;= b &lt;= 126 else &#x27;.&#x27; for b in bl)</code></pre><div class="box note"><span class="label">شرح البلوك</span>tools بسيطة للتحويل بين كل الـ formats.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>format converters.</div>
+  <h3>المتغيرات المهمة</h3>
+  -
+  <h3>الـ Loops والـ Conditions</h3>
+  list-comp.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>list/str.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>-</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه نحتاج كل دول؟ الـ user ممكن يدخل text/hex/binary.</div>
+</div>
+
+<div class="func-card" id="bytes_to_state / state_to_bytes">
+  <div class="func-name">column-major state mapping</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def bytes_to_state(b):
+    return [[b[col * 4 + row] for col in range(4)] for row in range(4)]
+
+def state_to_bytes(state):
+    out = []
+    for col in range(4):
+        for row in range(4):
+            out.append(state[row][col])
+    return out</code></pre><div class="box note"><span class="label">شرح البلوك</span><b>column-major</b>: bytes b0..b15 بتتحط في الـ matrix بحيث الـ column الأول = b0,b1,b2,b3. ده standard AES.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>بيحوّل linear bytes لـ 4×4 state بـ column-major order.</div>
+  <h3>المتغيرات المهمة</h3>
+  -
+  <h3>الـ Loops والـ Conditions</h3>
+  nested loops.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>list of lists.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>[b0..b15] → [[b0,b4,b8,b12],[b1,b5,b9,b13],[b2,b6,b10,b14],[b3,b7,b11,b15]]</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه column-major مش row-major؟ تعريف AES تاريخياً. بيخلي MixColumns تشتغل على columns مباشرة.</div>
+</div>
+
+<div class="func-card" id="sub_bytes / inv_sub_bytes / shift_rows / inv_shift_rows">
+  <div class="func-name">core ops</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def sub_bytes(state):
+    return [[SBOX[state[r][c]] for c in range(4)] for r in range(4)]
+
+def shift_rows(state):
+    result = [row[:] for row in state]
+    for r in range(1, 4):
+        result[r] = result[r][r:] + result[r][:r]
+    return result</code></pre><div class="box note"><span class="label">شرح البلوك</span><b>SubBytes</b>: كل byte بياخد lookup من SBOX. <b>ShiftRows</b>: row 0 ما يتغيرش، row 1 shift بـ 1 left، row 2 بـ 2، row 3 بـ 3. inv بيشيفت يمين.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>operations أساسية: nonlinear substitution + row diffusion.</div>
+  <h3>المتغيرات المهمة</h3>
+  result
+  <h3>الـ Loops والـ Conditions</h3>
+  loops.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>new state.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>row 1 [a,b,c,d] → [b,c,d,a]</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه ShiftRows بيشيفت rows مش columns؟ المزج مع MixColumns (اللي بتشتغل على columns) بيدّي full diffusion.</div>
+</div>
+
+<div class="func-card" id="galois_multiply / mix_single_column / mix_columns">
+  <div class="func-name">GF(2⁸) math</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def galois_multiply(a, b):
+    p = 0
+    for _ in range(8):
+        if b &amp; 1:
+            p ^= a
+        hi = a &amp; 0x80
+        a = (a &lt;&lt; 1) &amp; 0xFF
+        if hi:
+            a ^= 0x1B
+        b &gt;&gt;= 1
+    return p
+
+def mix_single_column(col):
+    return [
+        galois_multiply(2, col[0]) ^ galois_multiply(3, col[1]) ^ col[2] ^ col[3],
+        col[0] ^ galois_multiply(2, col[1]) ^ galois_multiply(3, col[2]) ^ col[3],
+        col[0] ^ col[1] ^ galois_multiply(2, col[2]) ^ galois_multiply(3, col[3]),
+        galois_multiply(3, col[0]) ^ col[1] ^ col[2] ^ galois_multiply(2, col[3])
+    ]</code></pre><div class="box note"><span class="label">شرح البلوك</span><b>galois_multiply</b>: ضرب في GF(2⁸) باستخدام الـ irreducible polynomial 0x1B. كل iteration: لو الـ bit الـ low في b فيه 1 ضيف a لـ p. shift a يسار، لو الـ high bit طلع XOR مع 0x1B. <b>mix_single_column</b>: matrix multiplication في GF(2⁸).</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>الـ math بتاع MixColumns. ده اللي بيدي الـ diffusion الحقيقي.</div>
+  <h3>المتغيرات المهمة</h3>
+  p, hi
+  <h3>الـ Loops والـ Conditions</h3>
+  loop 8 مرات.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>int (byte).</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>galois_multiply(2, x) ≈ x<<1 مع reduction</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه GF(2⁸) مش normal multiplication؟ عشان النتيجة تفضل byte واحد، و الـ inverse يكون موجود.</div>
+</div>
+
+<div class="func-card" id="rot_word / sub_word / key_expansion">
+  <div class="func-name">key schedule</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def rot_word(word): return word[1:] + word[:1]
+def sub_word(word): return [SBOX[b] for b in word]
+
+def key_expansion(key_bytes, aes_version=&#x27;128&#x27;):
+    cfg = AES_CONFIGS[aes_version]
+    Nk = cfg[&quot;Nk&quot;]; Nr = cfg[&quot;Nr&quot;]
+    total_words = 4 * (Nr + 1)
+    W = []
+    for i in range(Nk):
+        W.append(key_bytes[4 * i: 4 * i + 4])
+    for i in range(Nk, total_words):
+        temp = W[i - 1][:]
+        if i % Nk == 0:
+            temp = rot_word(temp)
+            temp = sub_word(temp)
+            rcon_val = [RCON[(i // Nk) - 1], 0, 0, 0]
+            temp = xor_words(temp, rcon_val)
+        elif Nk &gt; 6 and i % Nk == 4:
+            temp = sub_word(temp)  # AES-256 only
+        result = xor_words(W[i - Nk], temp)
+        W.append(result)</code></pre><div class="box note"><span class="label">شرح البلوك</span><b>key_expansion</b> بتولد <code>4*(Nr+1)</code> words (4 bytes each). الـ first Nk words = master key. لكل word تاني: <b>if i%Nk==0</b>: RotWord → SubWord → XOR with RCON. <b>elif AES-256 و i%Nk==4</b>: SubWord بس. ثم XOR مع W[i-Nk].</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>بيولد round keys: AES-128 → 11 round keys، AES-256 → 15.</div>
+  <h3>المتغيرات المهمة</h3>
+  W (list of words), temp, rcon_val, Nk, Nr
+  <h3>الـ Loops والـ Conditions</h3>
+  loop + conditions على الـ index modulo Nk.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>(W, round_keys [list of states], expansion_steps).</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>AES-128: 4 words key → 44 words → 11 round keys × 16 bytes.</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه RCON بيتغير كل round؟ عشان نفس الـ operation ما تكررش وتسهل cryptanalysis.</div>
+</div>
+
+<div class="func-card" id="encrypt_block / decrypt_block">
+  <div class="func-name">block-level cipher</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def encrypt_block(block, round_keys):
+    Nr = len(round_keys) - 1
+    state = bytes_to_state(block)
+    state = add_round_key(state, round_keys[0])
+    for r in range(1, Nr):
+        state = sub_bytes(state)
+        state = shift_rows(state)
+        state = mix_columns(state)
+        state = add_round_key(state, round_keys[r])
+    state = sub_bytes(state)
+    state = shift_rows(state)
+    state = add_round_key(state, round_keys[Nr])
+    return state_to_bytes(state)</code></pre><div class="box note"><span class="label">شرح البلوك</span>Pre-round: AddRoundKey بـ K0. Rounds 1..Nr-1: 4 ops. Final round: SubBytes + ShiftRows + AddRoundKey (بدون MixColumns).<br><b>decrypt_block</b> بيعكس الترتيب: InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>الـ block encryption الكامل.</div>
+  <h3>المتغيرات المهمة</h3>
+  state, Nr
+  <h3>الـ Loops والـ Conditions</h3>
+  loop Nr-1.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>16-byte list.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>AES-128: round 0 + 9 main + 1 final = 10 rounds.</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه آخر round بدون MixColumns؟ علشان encrypt و decrypt يبقوا symmetric في الـ structure.</div>
+</div>
+
+<div class="func-card" id="encrypt / decrypt / validate / visualize">
+  <div class="func-name">top level</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code># encrypt: بيعمل padding PKCS-like لو الـ block مش 16 byte
+# decrypt: مفيش padding stripping (educational)
+# validate_aes_input: بيشيك الـ length حسب aes_mode (128/192/256) والـ format
+# visualize: dict ضخم فيه:
+#  - constants (sbox, inv_sbox, rcon, mix matrices, aes_mode info)
+#  - state_mapping: input bytes → state matrix
+#  - key_schedule: ks_words, ks_steps (RotWord, SubWord, XOR Rcon), ks_round_keys
+#  - rounds[]: لكل round
+#      type: &#x27;initial&#x27; / &#x27;main&#x27; / &#x27;final&#x27;
+#      steps[]: SubBytes (lookups), ShiftRows (row_shifts), MixColumns (columns detail), AddRoundKey (cell_operations)
+#      كل step: state_before, state_after, extra details
+# _ark_cells / _sb_lookups / _mc_detail: helpers لتجهيز تفاصيل الـ XOR و الـ S-box lookups و الـ column mixing</code></pre><div class="box note"><span class="label">شرح البلوك</span>كل عملية في كل round بتتسجل بتفاصيلها عشان الـ UI يعمل animation كامل: highlight cells، display lookups، draw arrows.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>visualization كاملة لكل عملية.</div>
+  <h3>المتغيرات المهمة</h3>
+  rounds_data, ks_steps
+  <h3>الـ Loops والـ Conditions</h3>
+  loops متداخلة.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>dict كبير.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>في الـ UI: tabs للـ rounds، كل round فيه expandable sections لكل step.</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه نسجل كل cell operation؟ عشان الـ UI ينمي كل byte لوحده و الـ user يفهم إزاي byte by byte بتتأثر.</div>
+</div>
+
+</main>
+<div class="page-nav container">
+  <a href="sdes.html">← S-DES</a>
+  <a href="../index.html">🏠 الرجوع للرئيسية</a>
+  <a href="saes.html">S-AES →</a>
+</div>
+<button id="topBtn" title="Back to top">↑</button>
+<script src="../assets/docs.js"></script>
+</body></html>

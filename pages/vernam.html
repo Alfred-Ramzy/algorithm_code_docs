@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vernam Cipher — Code Walkthrough</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head><body>
+<header class="topbar">
+  <div class="brand"><a href="../index.html" style="color:var(--accent)">🔐 Algorithm Code Docs</a></div>
+  <nav>
+    <a href="../index.html">الرئيسية</a>
+    <a href="#top">أعلى الصفحة</a>
+  </nav>
+</header>
+<div id="top" class="page-header container">
+  <h1>Vernam Cipher</h1>
+  <div class="file">Source: vernam.py</div>
+</div>
+<main class="container">
+<div class="section"><h2>الـ Functions الموجودة في الملف</h2><div class="func-list"><a href="#char_to_binary / byte_to_binary">char_to_binary / byte_to_binary</a><a href="#xor_bytes">xor_bytes</a><a href="#text_to_bytes / hex_to_bytes / bytes_to_hex">text_to_bytes / hex_to_bytes / bytes_to_hex</a><a href="#validate_inputs">validate_inputs</a><a href="#encrypt">encrypt</a><a href="#decrypt">decrypt</a><a href="#visualize">visualize</a></div></div>
+
+<div class="section"><h2>الفكرة العامة</h2>
+<div class="box note"><span class="label">Vernam One-Time Pad</span>
+الـ Vernam ده ببساطة <b>XOR</b> بين كل byte من الـ plaintext و byte من الـ key اللي بنفس الـ length.
+الجمال إنه <b>symmetric</b>: نفس العملية بتعمل encrypt و decrypt (لأن XOR هو inverse نفسه).
+الشرط الذهبي: الـ key لازم يبقى <b>truly random</b>، <b>same length as message</b>، و<b>used only once</b>.
+لو الشروط دي اتحققت، بقى theoretically unbreakable.
+الـ ciphertext بيتطلع <b>hex</b> لأن XOR ممكن يطلع bytes مش قابلة للطباعة.
+</div></div>
+
+<div class="func-card" id="char_to_binary / byte_to_binary">
+  <div class="func-name">char_to_binary(char) / byte_to_binary(value)</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def char_to_binary(char: str) -&gt; str:
+    return format(ord(char), &quot;08b&quot;)
+
+def byte_to_binary(value: int) -&gt; str:
+    return format(value &amp; 0xFF, &quot;08b&quot;)</code></pre><div class="box note"><span class="label">شرح البلوك</span>بتحول char أو int لـ binary string 8 bits بالظبط. الـ <code>& 0xFF</code> بيضمن إن لو الـ value أكبر من 255، ناخد آخر 8 bits بس.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>helpers بسيطة بتحول للـ binary للعرض في الـ UI.</div>
+  <h3>المتغيرات المهمة</h3>
+  char/value
+  <h3>الـ Loops والـ Conditions</h3>
+  مفيش loops/conditions.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>string من 8 خانات '0' و '1'.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>byte_to_binary(65)</code> → <code>'01000001'</code></div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه '08b'؟ عشان نضمن دايماً 8 خانات حتى لو الرقم صغير (1 → 00000001 مش 1).</div>
+</div>
+
+<div class="func-card" id="xor_bytes">
+  <div class="func-name">xor_bytes(a: int, b: int) → int</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def xor_bytes(a: int, b: int) -&gt; int:
+    return a ^ b</code></pre><div class="box note"><span class="label">شرح البلوك</span>operator <code>^</code> في Python هو bitwise XOR. كل bit في a مع المقابل ليه في b.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>الـ XOR العادي بين رقمين.</div>
+  <h3>المتغيرات المهمة</h3>
+  a, b: integers.
+  <h3>الـ Loops والـ Conditions</h3>
+  مفيش.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>int فيه الـ XOR result.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>xor_bytes(0b1100, 0b1010)</code> → <code>0b0110</code> (6)</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه XOR specifically؟ لأنه self-inverse: <code>(P XOR K) XOR K = P</code>. ده اللي بيخلي encryption == decryption.</div>
+</div>
+
+<div class="func-card" id="text_to_bytes / hex_to_bytes / bytes_to_hex">
+  <div class="func-name">helpers</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def text_to_bytes(text: str) -&gt; list:
+    return [ord(ch) for ch in text]
+
+def hex_to_bytes(hex_text: str) -&gt; list:
+    cleaned = hex_text.strip().replace(&quot; &quot;, &quot;&quot;)
+    return [int(cleaned[i : i + 2], 16) for i in range(0, len(cleaned), 2)]
+
+def bytes_to_hex(data: list) -&gt; str:
+    return &quot;&quot;.join(f&quot;{b:02x}&quot; for b in data)</code></pre><div class="box note"><span class="label">شرح البلوك</span><code>text_to_bytes</code>: list comprehension بياخد ord لكل char. <code>hex_to_bytes</code>: بيشيل المسافات، بياخد كل 2 hex chars ويحولهم لـ int (base=16). <code>bytes_to_hex</code>: بيحوّل كل byte لـ 2 hex chars (الـ '02x' بيضمن 2 chars).</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>conversion helpers بين text/hex/bytes.</div>
+  <h3>المتغيرات المهمة</h3>
+  cleaned: hex بدون مسافات.
+  <h3>الـ Loops والـ Conditions</h3>
+  loops list comprehension، الخطوة في hex_to_bytes هي 2 (كل byte = 2 hex chars).
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>list of ints أو string hex.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>bytes_to_hex([72, 105])</code> → <code>'4869'</code></div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه الـ ciphertext hex مش text؟ لأن XOR ممكن يطلع byte مثلاً 0x07 (BEL) مش printable.</div>
+</div>
+
+<div class="func-card" id="validate_inputs">
+  <div class="func-name">validate_inputs(plaintext, key, mode='encrypt') → dict</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>if mode == &quot;encrypt&quot;:
+    if not text: errors.append(&quot;Plaintext is required.&quot;)
+    if not key: errors.append(&quot;Key is required for Vernam cipher.&quot;)
+    if text and key and len(key) != len(text):
+        errors.append(f&quot;Key length ({len(key)}) must equal plaintext length ({len(text)}). ...&quot;)
+else:
+    if not text: errors.append(&quot;Ciphertext (hex) is required.&quot;)
+    if not key: errors.append(&quot;Key is required for Vernam cipher.&quot;)
+    if text:
+        cleaned_hex = text.strip().replace(&quot; &quot;, &quot;&quot;)
+        if not all(c in &quot;0123456789abcdefABCDEF&quot; for c in cleaned_hex):
+            errors.append(&quot;Ciphertext must be a valid hexadecimal string.&quot;)
+        elif len(cleaned_hex) % 2 != 0:
+            errors.append(&quot;Hex ciphertext must have an even number of characters.&quot;)
+        elif key and len(cleaned_hex) // 2 != len(key):
+            errors.append(...)</code></pre><div class="box note"><span class="label">شرح البلوك</span>في encrypt: شرط أساسي إن الـ key يكون <b>بنفس طول</b> الـ plaintext (ده شرط الـ OTP). في decrypt: الـ ciphertext لازم يكون hex valid، الطول zوجي (كل byte 2 chars)، وعدد الـ bytes = طول الـ key.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>validation شاملة بتطبق شروط الـ One-Time Pad.</div>
+  <h3>المتغيرات المهمة</h3>
+  <code>errors</code>, <code>text</code>, <code>cleaned_hex</code>
+  <h3>الـ Loops والـ Conditions</h3>
+  Conditions كتيرة عشان كل حالة.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>dict {valid, errors}</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>لو key='ABC' وplain='HELLO' → error لأن 3≠5</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه key length == message length؟ ده الشرط اللي بيخلي الـ Vernam unbreakable نظرياً.</div>
+</div>
+
+<div class="func-card" id="encrypt">
+  <div class="func-name">encrypt(plaintext, key) → str (hex)</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def encrypt(plaintext: str, key: str) -&gt; str:
+    result = []
+    for p_ch, k_ch in zip(plaintext, key):
+        result.append(ord(p_ch) ^ ord(k_ch))
+    return bytes_to_hex(result)</code></pre><div class="box note"><span class="label">شرح البلوك</span>loop بسيط على كل pair. بياخد ord للحرفين وبيعمل XOR. الـ result يحوّل hex.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>encrypt = XOR كل byte plain مع byte key، ثم hex output.</div>
+  <h3>المتغيرات المهمة</h3>
+  result: list of ints.
+  <h3>الـ Loops والـ Conditions</h3>
+  loop واحد.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>hex string.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>encrypt('Hi','AB')</code> → ord('H')^ord('A')=9, ord('i')^ord('B')=43 → '092b'</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه bytes_to_hex مش raw bytes؟ لسهولة العرض والنقل.</div>
+</div>
+
+<div class="func-card" id="decrypt">
+  <div class="func-name">decrypt(ciphertext_hex, key) → str</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def decrypt(ciphertext_hex: str, key: str) -&gt; str:
+    cipher_bytes = hex_to_bytes(ciphertext_hex)
+    result = []
+    for c_byte, k_ch in zip(cipher_bytes, key):
+        result.append(chr(c_byte ^ ord(k_ch)))
+    return &quot;&quot;.join(result)</code></pre><div class="box note"><span class="label">شرح البلوك</span>بنحوّل الـ hex لـ bytes، بنعمل XOR مع الـ key، بنحول الناتج لحروف بـ chr.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>نفس encrypt بالظبط، فرق وحيد إننا بنبدأ من hex وبنطلع text.</div>
+  <h3>المتغيرات المهمة</h3>
+  cipher_bytes
+  <h3>الـ Loops والـ Conditions</h3>
+  loop واحد.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>plaintext string.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>decrypt('092b','AB')</code> → 'Hi'</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه نفس الـ logic؟ لأن XOR هو inverse نفسه. <code>(P^K)^K = P</code>.</div>
+</div>
+
+<div class="func-card" id="visualize">
+  <div class="func-name">visualize(plaintext, key, mode='encrypt') → dict</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>if mode == &quot;encrypt&quot;:
+    msg_bytes = text_to_bytes(plaintext)
+    key_bytes = text_to_bytes(key)
+    for i, (m_byte, k_byte) in enumerate(zip(msg_bytes, key_bytes)):
+        m_bin = byte_to_binary(m_byte)
+        k_bin = byte_to_binary(k_byte)
+        xor_val = xor_bytes(m_byte, k_byte)
+        xor_bin = byte_to_binary(xor_val)
+        hex_val = f&quot;{xor_val:02x}&quot;
+        result_parts.append(hex_val)</code></pre><div class="box note"><span class="label">شرح البلوك</span>لكل byte، بنطلع: قيمته العشرية، binary، byte الـ key، الـ XOR result، hex. كله بيتخزن في step.</div><pre><code>        steps.append({
+            &quot;index&quot;: i + 1,
+            &quot;input_char&quot;: plaintext[i], &quot;input_ascii&quot;: m_byte, &quot;input_binary&quot;: m_bin,
+            &quot;key_char&quot;: key[i], &quot;key_ascii&quot;: k_byte, &quot;key_binary&quot;: k_bin,
+            &quot;operation&quot;: f&quot;{m_bin} XOR {k_bin}&quot;,
+            &quot;result_decimal&quot;: xor_val, &quot;result_binary&quot;: xor_bin,
+            &quot;result_hex&quot;: hex_val, &quot;result_char&quot;: printable,
+            &quot;id&quot;: i + 1, &quot;title&quot;: ..., &quot;description&quot;: ...,
+            &quot;bits&quot;: [m_bin, k_bin, xor_bin],
+        })</code></pre><div class="box note"><span class="label">شرح البلوك</span>كل step فيه كل التفاصيل: الحرف، الـ ASCII، الـ binary للحرف، الـ binary للـ key، الـ XOR operation كـ string، الناتج decimal/binary/hex، والـ char المقابل لو printable. <b>bits</b> array مفيد للـ UI يعرض ثلاث rows visual XOR.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>بتولد step لكل byte فيه كل التمثيلات (decimal/binary/hex/char) عشان الـ UI يعرضها.</div>
+  <h3>المتغيرات المهمة</h3>
+  msg_bytes, key_bytes, m_bin, k_bin, xor_val, hex_val
+  <h3>الـ Loops والـ Conditions</h3>
+  Loop بـ <code>enumerate(zip(...))</code>. <b>If</b> الـ mode بيختار encrypt branch أو decrypt branch.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>dict فيه algorithm, mode, output_hex (للـ encrypt) أو output_text (للـ decrypt), steps</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>في الـ UI كل step بيتعرض كـ row فيه 3 binary lines وعليها XOR symbol.</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>إيه الفرق بين encrypt branch و decrypt branch؟ الـ input source: encrypt بيبدأ من text، decrypt بيبدأ من hex. باقي الـ logic زي بعض.</div>
+</div>
+
+</main>
+<div class="page-nav container">
+  <a href="vigenere.html">← Vigenère</a>
+  <a href="../index.html">🏠 الرجوع للرئيسية</a>
+  <a href="playfair.html">Playfair →</a>
+</div>
+<button id="topBtn" title="Back to top">↑</button>
+<script src="../assets/docs.js"></script>
+</body></html>

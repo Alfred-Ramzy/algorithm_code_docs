@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Algorithm Code Docs — شرح كود التشفير بالمصري</title>
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">🔐 Algorithm Code Docs</div>
+  <nav>
+    <a href="#algorithms">Algorithms</a>
+    <a href="#status">الحالة</a>
+    <a href="README.md">README</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <h1>شرح كود الـ Cryptography Algorithms</h1>
+  <p>كل ملف Python في المشروع هتلاقي ليه صفحة هنا بتشرح كل function و كل code block بالمصري الشعبي،
+  مع الـ technical terms بالـ English زي ما هي. الهدف إنك تفتح أي function وتلاقيها مشروحة جاهزة للمناقشة.</p>
+  <div class="searchbox">
+    <input id="search" type="text" placeholder="ابحث: AES, RSA, DES, Playfair…">
+  </div>
+</section>
+
+<section id="algorithms" class="container">
+  <h2 style="color:var(--accent2);margin-bottom:4px">الـ Algorithms</h2>
+  <p style="color:var(--muted);margin-top:0">دوس على أي card تفتح شرح الكود بالكامل.</p>
+</section>
+
+<div class="grid">
+
+  <div class="card">
+    <h3>Vigenère Cipher</h3>
+    <div class="file">vigenere.py</div>
+    <p>Polyalphabetic substitution. كل حرف بيتعمل له shift حسب حرف من الـ key اللي بيتكرر.</p>
+    <div class="tags"><span class="tag">Classical</span><span class="tag">Substitution</span></div>
+    <a class="btn" href="pages/vigenere.html">افتح شرح الكود</a>
+  </div>
+
+  <div class="card">
+    <h3>Vernam Cipher (One-Time Pad)</h3>
+    <div class="file">vernam.py</div>
+    <p>XOR بين plaintext و key بنفس الطول. لو الـ key random ومش بيتكرر بقى unbreakable نظرياً.</p>
+    <div class="tags"><span class="tag">XOR</span><span class="tag ok">OTP</span></div>
+    <a class="btn" href="pages/vernam.html">افتح شرح الكود</a>
+  </div>
+
+  <div class="card">
+    <h3>Playfair Cipher</h3>
+    <div class="file">playfair.py</div>
+    <p>Digraph substitution بـ 5×5 key matrix و 3 rules: same row، same column، rectangle.</p>
+    <div class="tags"><span class="tag">Classical</span><span class="tag">Digraph</span></div>
+    <a class="btn" href="pages/playfair.html">افتح شرح الكود</a>
+  </div>
+
+  <div class="card">
+    <h3>RC4 Stream Cipher</h3>
+    <div class="file">rc4.py</div>
+    <p>Stream cipher بـ KSA و PRGA. بيولد keystream بيتعمل XOR مع الـ data.</p>
+    <div class="tags"><span class="tag">Stream</span><span class="tag warn">Weak</span></div>
+    <a class="btn" href="pages/rc4.html">افتح شرح الكود</a>
+  </div>
+
+  <div class="card">
+    <h3>DES</h3>
+    <div class="file">des.py</div>
+    <p>Block cipher 64-bit بـ 16 Feistel rounds و 56-bit effective key.</p>
+    <div class="tags"><span class="tag">Block</span><span class="tag">Feistel</span><span class="tag warn">Insecure</span></div>
+    <a class="btn" href="pages/des.html">افتح شرح الكود</a>
+  </div>
+
+  <div class="card">
+    <h3>S-DES (Simplified DES)</h3>
+    <div class="file">sdes.py</div>
+    <p>نسخة تعليمية: 8-bit block, 10-bit key, 2 rounds. سهلة عشان تفهم DES.</p>
+    <div class="tags"><span class="tag">Educational</span><span class="tag">Feistel</span></div>
+    <a class="btn" href="pages/sdes.html">افتح شرح الكود</a>
+  </div>
+
+  <div class="card">
+    <h3>AES</h3>
+    <div class="file">aes.py</div>
+    <p>Standard block cipher 128-bit. بيدعم AES-128/192/256 بـ SubBytes/ShiftRows/MixColumns/AddRoundKey.</p>
+    <div class="tags"><span class="tag ok">Standard</span><span class="tag">Block</span></div>
+    <a class="btn" href="pages/aes.html">افتح شرح الكود</a>
+  </div>
+
+  <div class="card">
+    <h3>S-AES (Simplified AES)</h3>
+    <div class="file">saes.py</div>
+    <p>16-bit block, 16-bit key, 2 rounds, 2×2 nibble state. للتعليم.</p>
+    <div class="tags"><span class="tag">Educational</span><span class="tag">SPN</span></div>
+    <a class="btn" href="pages/saes.html">افتح شرح الكود</a>
+  </div>
+
+  <div class="card">
+    <h3>RSA</h3>
+    <div class="file">rsa_algo.py</div>
+    <p>Asymmetric cipher. Public key (e,n) للـ encryption و private key (d,n) للـ decryption.</p>
+    <div class="tags"><span class="tag">Asymmetric</span><span class="tag ok">Public-Key</span></div>
+    <a class="btn" href="pages/rsa.html">افتح شرح الكود</a>
+  </div>
+
+  <div class="card">
+    <h3>Hashing (MD5 / SHA-1 / SHA-256)</h3>
+    <div class="file">hashing.py</div>
+    <p>One-way functions. بتاخد input وتطلع digest ثابت الطول. ما ينفعش يترجع.</p>
+    <div class="tags"><span class="tag">One-way</span><span class="tag warn">MD5/SHA-1 weak</span></div>
+    <a class="btn" href="pages/hashing.html">افتح شرح الكود</a>
+  </div>
+
+</div>
+
+<section id="status" class="container">
+  <h2 style="color:var(--accent2)">Documentation Status</h2>
+  <table>
+    <tr><th>الملف</th><th>الـ Page</th><th>الحالة</th></tr>
+    <tr><td class="mono">vigenere.py</td><td><a href="pages/vigenere.html">vigenere.html</a></td><td>✅ مكتمل</td></tr>
+    <tr><td class="mono">vernam.py</td><td><a href="pages/vernam.html">vernam.html</a></td><td>✅ مكتمل</td></tr>
+    <tr><td class="mono">playfair.py</td><td><a href="pages/playfair.html">playfair.html</a></td><td>✅ مكتمل</td></tr>
+    <tr><td class="mono">rc4.py</td><td><a href="pages/rc4.html">rc4.html</a></td><td>✅ مكتمل</td></tr>
+    <tr><td class="mono">des.py</td><td><a href="pages/des.html">des.html</a></td><td>✅ مكتمل</td></tr>
+    <tr><td class="mono">sdes.py</td><td><a href="pages/sdes.html">sdes.html</a></td><td>✅ مكتمل</td></tr>
+    <tr><td class="mono">aes.py</td><td><a href="pages/aes.html">aes.html</a></td><td>✅ مكتمل</td></tr>
+    <tr><td class="mono">saes.py</td><td><a href="pages/saes.html">saes.html</a></td><td>✅ مكتمل</td></tr>
+    <tr><td class="mono">rsa_algo.py</td><td><a href="pages/rsa.html">rsa.html</a></td><td>✅ مكتمل</td></tr>
+    <tr><td class="mono">hashing.py</td><td><a href="pages/hashing.html">hashing.html</a></td><td>✅ مكتمل</td></tr>
+  </table>
+</section>
+
+<button id="topBtn" title="Back to top">↑</button>
+<script src="assets/docs.js"></script>
+</body>
+</html>

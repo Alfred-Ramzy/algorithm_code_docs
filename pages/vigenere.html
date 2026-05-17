@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vigenère Cipher — Code Walkthrough</title>
+<link rel="stylesheet" href="../assets/docs.css">
+</head><body>
+<header class="topbar">
+  <div class="brand"><a href="../index.html" style="color:var(--accent)">🔐 Algorithm Code Docs</a></div>
+  <nav>
+    <a href="../index.html">الرئيسية</a>
+    <a href="#top">أعلى الصفحة</a>
+  </nav>
+</header>
+<div id="top" class="page-header container">
+  <h1>Vigenère Cipher</h1>
+  <div class="file">Source: vigenere.py</div>
+</div>
+<main class="container">
+<div class="section"><h2>الـ Functions الموجودة في الملف</h2><div class="func-list"><a href="#clean_text">clean_text</a><a href="#clean_key">clean_key</a><a href="#repeat_key">repeat_key</a><a href="#letter_to_value / value_to_letter">letter_to_value / value_to_letter</a><a href="#validate_inputs">validate_inputs</a><a href="#encrypt">encrypt</a><a href="#decrypt">decrypt</a><a href="#visualize">visualize</a></div></div>
+
+<div class="section">
+  <h2>الفكرة العامة</h2>
+  <div class="box note">
+    <span class="label">Vigenère بالمصري</span>
+    بص يا معلم، الـ Vigenère cipher ده <b>polyalphabetic substitution</b>. يعني كل حرف في الـ plaintext
+    بياخد shift مختلف حسب حرف من الـ key اللي بيتكرر cyclically. لو الـ key أقصر من الـ message،
+    الـ key بيتكرر لحد ما يطبق الـ length كله. الـ formula:
+    <ul>
+      <li><b>Encryption</b>: <code class="mono">C[i] = (P[i] + K[i]) mod 26</code></li>
+      <li><b>Decryption</b>: <code class="mono">P[i] = (C[i] - K[i]) mod 26</code></li>
+    </ul>
+    الحروف بتتحول لأرقام: A=0, B=1, ..., Z=25.
+  </div>
+</div>
+
+<div class="func-card" id="clean_text">
+  <div class="func-name">clean_text(text: str) → str</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def clean_text(text: str) -&gt; str:
+    return &quot;&quot;.join(ch.upper() for ch in text if ch.isalpha())</code></pre><div class="box note"><span class="label">شرح البلوك</span>بياخد string وبيمشي على كل character، لو هو حرف (isalpha) يحوله UPPERCASE ويضيفه، غير كده يرميه. ده عشان الـ Vigenère بيشتغل على حروف Latin بس.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>الـ function دي بتنضف الـ plaintext: بتشيل المسافات، الأرقام، علامات الترقيم، وبتحول كل حاجة capital عشان الـ encryption يبقى consistent.</div>
+  <h3>المتغيرات المهمة</h3>
+  <ul><li><code>text</code>: الـ string اللي جاي من المستخدم.</li><li><code>ch</code>: كل حرف في الـ loop.</li></ul>
+  <h3>الـ Loops والـ Conditions</h3>
+  <ul><li>الـ generator <code>(ch.upper() for ch in text if ch.isalpha())</code> ده list comprehension جوّاه condition <code>isalpha()</code> بيرمي أي حاجة مش حرف.</li></ul>
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>string نضيف فيه حروف capital بس.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>clean_text('Hello, World!')</code> → <code>'HELLOWORLD'</code></div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه بنشيل أي حاجة مش حرف؟ لأن الـ Vigenère ما عندوش mapping للأرقام أو الرموز في الـ alphabet (26 letters). لو سيبناها هتكسر الـ mod 26.</div>
+</div>
+
+<div class="func-card" id="clean_key">
+  <div class="func-name">clean_key(key: str) → str</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def clean_key(key: str) -&gt; str:
+    return &quot;&quot;.join(ch.upper() for ch in key if ch.isalpha())</code></pre><div class="box note"><span class="label">شرح البلوك</span>نفس فكرة clean_text بس على الـ key.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>بتنضف الـ key بنفس فكرة <code>clean_text</code>. لازم الـ key يبقى حروف بس قبل ما نكرره.</div>
+  <h3>المتغيرات المهمة</h3>
+  <code>key</code>, <code>ch</code> زي اللي فات.
+  <h3>الـ Loops والـ Conditions</h3>
+  loop واحد بـ condition <code>isalpha()</code>.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>key نضيف.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>clean_key('Lemon!')</code> → <code>'LEMON'</code></div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه عاملين function منفصلة للـ key؟ فصل المسؤوليات وعشان لو حبينا في المستقبل نعمل validation مختلف.</div>
+</div>
+
+<div class="func-card" id="repeat_key">
+  <div class="func-name">repeat_key(key: str, length: int) → str</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def repeat_key(key: str, length: int) -&gt; str:
+    if not key:
+        return &quot;&quot;
+    full, remainder = divmod(length, len(key))
+    return key * full + key[:remainder]</code></pre><div class="box note"><span class="label">شرح البلوك</span>بيستخدم <code>divmod</code> عشان يحسب كام مرة كاملة هيكرر الـ key (full)، وكام حرف ناقص بعد كده (remainder). بعدين بيعمل concatenate.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>بتكرر الـ key لحد ما طوله يطبق طول الـ message. مثلاً key='ABC' و length=8 → 'ABCABCAB'.</div>
+  <h3>المتغيرات المهمة</h3>
+  <ul><li><code>full</code>: عدد التكرارات الكاملة.</li><li><code>remainder</code>: عدد الحروف الزيادة من بداية الـ key.</li></ul>
+  <h3>الـ Loops والـ Conditions</h3>
+  <b>Condition</b>: <code>if not key</code> بيحمي من ZeroDivisionError. مفيش loops، استخدمنا string multiplication بدالها (أسرع).
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>string نفس طول الـ message فيه الـ key متكرر.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>repeat_key('KEY', 7)</code> → <code>'KEYKEYK'</code></div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه ما استخدمناش for loop؟ string multiplication في Python أسرع وأنضف من loop.</div>
+</div>
+
+<div class="func-card" id="letter_to_value / value_to_letter">
+  <div class="func-name">letter_to_value(letter) / value_to_letter(value)</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def letter_to_value(letter: str) -&gt; int:
+    return ord(letter.upper()) - ord(&quot;A&quot;)
+
+def value_to_letter(value: int) -&gt; str:
+    return chr(value % 26 + ord(&quot;A&quot;))</code></pre><div class="box note"><span class="label">شرح البلوك</span>الأولى بتحول الحرف لرقم (A=0..Z=25) عن طريق طرح ord('A'). التانية بتعكس العملية. الـ <code>% 26</code> في value_to_letter بيتعامل مع overflow بعد الـ addition.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>دول الـ mapping بين الحروف والأرقام. الأساس اللي بيشتغل عليه الـ Vigenère كله.</div>
+  <h3>المتغيرات المهمة</h3>
+  <code>letter</code>, <code>value</code> بس.
+  <h3>الـ Loops والـ Conditions</h3>
+  مفيش loops.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>الأولى int (0–25)، التانية character (A–Z).</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>letter_to_value('C')</code> → 2. <code>value_to_letter(28)</code> → 'C' (28 mod 26 = 2).</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه طرحنا <code>ord('A')</code>؟ عشان <code>ord('A')=65</code> ونحن عايزين A=0 مش 65.</div>
+</div>
+
+<div class="func-card" id="validate_inputs">
+  <div class="func-name">validate_inputs(plaintext, key, mode='encrypt') → dict</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def validate_inputs(plaintext: str, key: str, mode: str = &quot;encrypt&quot;) -&gt; dict:
+    errors = []
+    label = &quot;Plaintext&quot; if mode == &quot;encrypt&quot; else &quot;Ciphertext&quot;
+    if not plaintext or not clean_text(plaintext):
+        errors.append(f&quot;{label} is required and must contain alphabetic characters.&quot;)
+    if not key or not clean_key(key):
+        errors.append(&quot;Key is required and must contain alphabetic characters.&quot;)
+    return {&quot;valid&quot;: len(errors) == 0, &quot;errors&quot;: errors}</code></pre><div class="box note"><span class="label">شرح البلوك</span>بيعمل list فاضية للأخطاء، بيشيك إن الـ input مش فاضي وإن بعد التنظيف لسه فيه حروف، نفس الشي للـ key. الـ <code>label</code> بيتغير حسب الـ mode عشان رسالة الخطأ تبقى مفهومة.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>بتتأكد إن الـ input والـ key valid قبل ما تبدأ الـ encryption.</div>
+  <h3>المتغيرات المهمة</h3>
+  <code>errors</code>: list فاضية بنحط فيها الأخطاء. <code>label</code>: كلمة Plaintext أو Ciphertext.
+  <h3>الـ Loops والـ Conditions</h3>
+  Conditions: 2 if بسيطة.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>dict فيه <code>valid</code> (bool) و <code>errors</code> (list).</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>validate_inputs('', 'KEY')</code> → <code>{'valid': False, 'errors': ['Plaintext is required...']}</code></div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه dict مش raise exception؟ عشان الـ frontend يستقبل الأخطاء كـ structured data ويعرضها للمستخدم.</div>
+</div>
+
+<div class="func-card" id="encrypt">
+  <div class="func-name">encrypt(plaintext, key) → str</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def encrypt(plaintext: str, key: str) -&gt; str:
+    text = clean_text(plaintext)
+    k = clean_key(key)
+    repeated = repeat_key(k, len(text))
+    result = []
+    for p_ch, k_ch in zip(text, repeated):
+        p_val = letter_to_value(p_ch)
+        k_val = letter_to_value(k_ch)
+        c_val = (p_val + k_val) % 26
+        result.append(value_to_letter(c_val))
+    return &quot;&quot;.join(result)</code></pre><div class="box note"><span class="label">شرح البلوك</span>بنبدأ نضف الـ inputs، بنكرر الـ key، وبنلف بـ <code>zip</code> على كل pair (حرف من plain + حرف من key). كل iteration بنطبق الـ formula وبنضيف الـ result.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>ده القلب بتاع الـ encryption. لكل حرف بياخد قيمته + قيمة الحرف اللي في نفس الـ index من الـ repeated key، mod 26، وبعدها يحوّله لحرف.</div>
+  <h3>المتغيرات المهمة</h3>
+  <ul><li><code>text</code>: plaintext نضيف.</li><li><code>k</code>: key نضيف.</li><li><code>repeated</code>: key متكرر.</li><li><code>result</code>: list بنجمع فيها الحروف.</li></ul>
+  <h3>الـ Loops والـ Conditions</h3>
+  <b>Loop</b>: <code>for p_ch, k_ch in zip(text, repeated)</code> بيمشي على كل زوج بالتوازي. مفيش if جوّه.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>string ciphertext كله capital.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>encrypt('HELLO', 'KEY')</code> → <code>'RIJVS'</code></div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>لو الـ key أطول من الـ plaintext، إيه اللي بيحصل؟ <code>zip</code> بيقف عند الأقصر، يعني الـ key بيتقطع.</div>
+</div>
+
+<div class="func-card" id="decrypt">
+  <div class="func-name">decrypt(ciphertext, key) → str</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def decrypt(ciphertext: str, key: str) -&gt; str:
+    text = clean_text(ciphertext)
+    k = clean_key(key)
+    repeated = repeat_key(k, len(text))
+    result = []
+    for c_ch, k_ch in zip(text, repeated):
+        c_val = letter_to_value(c_ch)
+        k_val = letter_to_value(k_ch)
+        p_val = (c_val - k_val) % 26
+        result.append(value_to_letter(p_val))
+    return &quot;&quot;.join(result)</code></pre><div class="box note"><span class="label">شرح البلوك</span>نفس logic encrypt بالظبط بس بـ <code>(c_val - k_val) % 26</code> بدل الجمع. الـ mod 26 في Python بيتعامل مع الأرقام السالبة صح (مثلاً -3 % 26 = 23).</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>عكس الـ encryption. بنطرح بدل ما نجمع.</div>
+  <h3>المتغيرات المهمة</h3>
+  نفس متغيرات encrypt.
+  <h3>الـ Loops والـ Conditions</h3>
+  نفس الـ loop.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>plaintext الأصلي.</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span><code>decrypt('RIJVS', 'KEY')</code> → <code>'HELLO'</code></div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه mod 26 شغال مع الطرح؟ في Python <code>-3 % 26 = 23</code> (مش زي C). ده exactly اللي عايزينه.</div>
+</div>
+
+<div class="func-card" id="visualize">
+  <div class="func-name">visualize(plaintext, key, mode='encrypt') → dict</div>
+  <h3>الكود + الشرح</h3>
+  <pre><code>def visualize(plaintext: str, key: str, mode: str = &quot;encrypt&quot;) -&gt; dict:
+    text = clean_text(plaintext)
+    k = clean_key(key)
+    repeated = repeat_key(k, len(text))
+    op = &quot;+&quot; if mode == &quot;encrypt&quot; else &quot;-&quot;
+    steps = []
+    result_letters = []</code></pre><div class="box note"><span class="label">شرح البلوك</span>تجهيز: نضف الـ inputs، كرر الـ key، حدد العملية (+ للـ encrypt و - للـ decrypt). <code>steps</code> هتتجمع فيها كل خطوة عشان الـ frontend يعرضها.</div><pre><code>    for i, (in_ch, k_ch) in enumerate(zip(text, repeated)):
+        in_val = letter_to_value(in_ch)
+        k_val = letter_to_value(k_ch)
+        if mode == &quot;encrypt&quot;:
+            res_val = (in_val + k_val) % 26
+        else:
+            res_val = (in_val - k_val) % 26
+        res_ch = value_to_letter(res_val)
+        result_letters.append(res_ch)
+        formula = f&quot;({in_val} {op} {k_val}) mod 26 = {res_val}&quot;
+        ...
+        steps.append({
+            &quot;index&quot;: i + 1, &quot;input_letter&quot;: in_ch, &quot;input_value&quot;: in_val,
+            &quot;key_letter&quot;: k_ch, &quot;key_value&quot;: k_val,
+            &quot;formula&quot;: formula, &quot;result_value&quot;: res_val, &quot;result_letter&quot;: res_ch,
+            &quot;id&quot;: i + 1,
+            &quot;title&quot;: f&quot;Step {i + 1}: {in_ch} {op} {k_ch} → {res_ch}&quot;,
+            ...
+        })</code></pre><div class="box note"><span class="label">شرح البلوك</span>الـ loop ده بيعمل step record لكل حرف. الـ if بيختار بين الـ + والـ - حسب الـ mode. كل step فيه: index الحرف، الحرف نفسه، القيمة، formula جاهزة كـ string، والنتيجة. الـ keys اللي بادئة بـ id/title/before/after/description دي <b>backward-compat</b> للـ generic visualizer في الـ frontend.</div>
+  <h3>الشرح العام بالمصري</h3>
+  <div class="box note"><span class="label">الفكرة</span>بتولّد <b>visualization data</b> للـ frontend. مش بتعمل encryption بس، بتسجل كل step بكل تفاصيله.</div>
+  <h3>المتغيرات المهمة</h3>
+  <ul><li><code>steps</code>: list of dicts كل dict step واحد.</li><li><code>op</code>: '+' أو '-' للعرض.</li><li><code>formula</code>: نص جاهز للعرض.</li></ul>
+  <h3>الـ Loops والـ Conditions</h3>
+  <b>Loop</b>: <code>enumerate(zip(text, repeated))</code> عشان نحتاج الـ index. <b>If</b>: بيختار العملية.
+  <h3>بترجع إيه؟</h3>
+  <div class="box tip"><span class="label">Return</span>dict كبير فيه <code>algorithm</code>, <code>mode</code>, <code>input</code>, <code>repeated_key</code>, <code>output</code>, و <code>steps</code> (الـ list اللي بتتعرض في الـ UI).</div>
+  <h3>مثال سريع</h3>
+  <div class="box"><span class="label">Example</span>كل step بيظهر في الـ UI كـ row فيه: الحرف، قيمته، حرف الـ key، الـ formula، والنتيجة.</div>
+  <h3>سؤال مناقشة</h3>
+  <div class="box discuss"><span class="label">Discussion</span>ليه الـ visualize منفصلة عن encrypt؟ عشان encrypt تبقى production-ready (سريعة بدون overhead)، و visualize للتعليم بس.</div>
+</div>
+
+</main>
+<div class="page-nav container">
+  <span></span>
+  <a href="../index.html">🏠 الرجوع للرئيسية</a>
+  <a href="vernam.html">Vernam →</a>
+</div>
+<button id="topBtn" title="Back to top">↑</button>
+<script src="../assets/docs.js"></script>
+</body></html>
